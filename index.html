@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MotoPipe</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&display=swap');
+
+:root {
+  --snow: #e8f4ff;
+  --ice: #a8d8f0;
+  --sky-top: #0a1628;
+  --sky-mid: #0d2d52;
+  --sky-low: #1a4a7a;
+  --pipe-wall: #c8e8ff;
+  --pipe-shadow: #6ab0d8;
+  --pipe-deep: #3a80b0;
+  --neon: #00f5d4;
+  --neon2: #f72585;
+  --gold: #ffd60a;
+  --text: #e8f4ff;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--sky-top);
+  font-family: 'DM Mono', monospace;
+  overflow: hidden;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+#wrap {
+  position: relative;
+  width: min(800px, 100vw);
+  height: min(500px, 56.25vw);
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+
+/* ── HUD ── */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'Bebas Neue', sans-serif;
+}
+
+#timer-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: rgba(255,255,255,0.1);
+}
+#timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon), var(--neon2));
+  transition: width 0.1s linear;
+  box-shadow: 0 0 8px var(--neon);
+}
+
+#top-left {
+  position: absolute;
+  top: 14px; left: 16px;
+}
+#run-label { font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.45); }
+#run-time { font-size: 42px; color: #fff; line-height: 1; letter-spacing: 2px; }
+#run-time span { font-size: 22px; color: var(--ice); }
+
+#top-right {
+  position: absolute;
+  top: 14px; right: 16px;
+  text-align: right;
+}
+#score-label { font-size: 10px; letter-spacing: 3px; color: rgba(255,255,255,0.45); }
+#score-val {
+  font-size: 52px; line-height: 1;
+  background: linear-gradient(135deg, #fff 30%, var(--neon));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: 1px;
+}
+
+#trick-feed {
+  position: absolute;
+  top: 80px; right: 16px;
+  text-align: right;
+  max-width: 260px;
+}
+.trick-line {
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: var(--gold);
+  text-shadow: 0 0 12px var(--gold);
+  animation: trickFade 1.8s forwards;
+  display: block;
+  margin-bottom: 2px;
+}
+@keyframes trickFade {
+  0%   { opacity:1; transform: translateX(0); }
+  70%  { opacity:1; transform: translateX(0); }
+  100% { opacity:0; transform: translateX(30px); }
+}
+
+#air-meter-wrap {
+  position: absolute;
+  bottom: 18px; left: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+#air-label { font-size: 9px; letter-spacing: 3px; color: rgba(255,255,255,0.4); }
+#air-bar-bg {
+  width: 90px; height: 6px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 3px; overflow: hidden;
+}
+#air-bar {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--neon), #7fff00);
+  border-radius: 3px;
+  transition: width 0.05s;
+  box-shadow: 0 0 6px var(--neon);
+}
+
+#combo-display {
+  position: absolute;
+  bottom: 18px; left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#combo-pts { font-size: 22px; color: var(--neon2); text-shadow: 0 0 16px var(--neon2); }
+#combo-note { font-size: 9px; letter-spacing: 2px; color: rgba(255,255,255,0.4); margin-top: 1px; }
+
+#speed-indicator {
+  position: absolute;
+  bottom: 18px; right: 16px;
+  text-align: right;
+}
+#spd-val { font-size: 28px; color: var(--ice); }
+#spd-unit { font-size: 9px; letter-spacing: 2px; color: rgba(255,255,255,0.4); }
+
+/* ── OVERLAYS ── */
+.overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(8, 18, 38, 0.88);
+  backdrop-filter: blur(4px);
+  z-index: 30;
+}
+
+.overlay h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(52px, 10vw, 88px);
+  letter-spacing: 10px;
+  line-height: 1;
+  background: linear-gradient(135deg, #fff 0%, var(--neon) 50%, var(--neon2) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 6px;
+}
+.overlay .sub {
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 44px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 24px;
+  margin-bottom: 40px;
+  width: min(360px, 85vw);
+}
+.ctrl {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 4px;
+  background: rgba(255,255,255,0.03);
+}
+.key {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 13px;
+  color: var(--neon);
+  letter-spacing: 1px;
+  min-width: 60px;
+}
+.ctrl-desc { font-size: 10px; color: rgba(255,255,255,0.5); letter-spacing: 1px; }
+
+.start-btn {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 6px;
+  padding: 14px 48px;
+  background: transparent;
+  border: 2px solid var(--neon);
+  color: var(--neon);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.15s;
+  text-shadow: 0 0 12px var(--neon);
+  box-shadow: 0 0 20px rgba(0,245,212,0.15);
+}
+.start-btn:hover {
+  background: var(--neon);
+  color: #000;
+  box-shadow: 0 0 40px rgba(0,245,212,0.5);
+}
+
+/* ── RESULTS ── */
+#results-overlay { display: none; }
+#final-score-wrap { text-align: center; margin: 24px 0 32px; }
+#final-score-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(80px, 16vw, 130px);
+  line-height: 1;
+  letter-spacing: 4px;
+}
+.score-low    { color: #aaa; }
+.score-mid    { background: linear-gradient(135deg, #fff, var(--ice)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.score-high   { background: linear-gradient(135deg, var(--gold), #fff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.score-elite  { background: linear-gradient(135deg, var(--neon2), var(--gold), var(--neon)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+
+#judge-quote {
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,0.5);
+  margin-top: 4px;
+}
+#tricks-summary {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(255,255,255,0.35);
+  margin-bottom: 28px;
+}
+
+.result-btns { display: flex; gap: 12px; }
+.btn-ghost {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 14px; letter-spacing: 4px;
+  padding: 11px 32px;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: rgba(255,255,255,0.5);
+  background: transparent; cursor: pointer; border-radius: 2px;
+  transition: all 0.15s;
+}
+.btn-ghost:hover { border-color: #fff; color: #fff; }
+
+#start-overlay { display: flex; }
+
+/* snowflake particles */
+#particles { position: absolute; inset:0; pointer-events:none; overflow:hidden; z-index:1; }
+.flake {
+  position: absolute;
+  color: rgba(255,255,255,0.6);
+  font-size: 8px;
+  animation: fallDown linear infinite;
+  top: -20px;
+}
+@keyframes fallDown {
+  to { transform: translateY(520px) rotate(360deg); opacity: 0; }
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="800" height="500"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="timer-bar"><div id="timer-fill" style="width:100%"></div></div>
+    <div id="top-left">
+      <div id="run-label">RUN TIME</div>
+      <div id="run-time">0<span>:00</span></div>
+    </div>
+    <div id="top-right">
+      <div id="score-label">SCORE</div>
+      <div id="score-val">—</div>
+    </div>
+    <div id="trick-feed"></div>
+    <div id="air-meter-wrap">
+      <div id="air-label">AIR</div>
+      <div id="air-bar-bg"><div id="air-bar"></div></div>
+    </div>
+    <div id="combo-display">
+      <div id="combo-pts"></div>
+      <div id="combo-note"></div>
+    </div>
+    <div id="speed-indicator">
+      <div id="spd-val">—</div>
+      <div id="spd-unit">KM/H</div>
+    </div>
+  </div>
+
+  <!-- START OVERLAY -->
+  <div class="overlay" id="start-overlay">
+    <div id="particles"></div>
+    <h1>MOTOPIPE</h1>
+    <div class="sub">INFINITE HALFPIPE · TIMED RUN</div>
+    <div class="controls-grid">
+      <div class="ctrl"><span class="key">← →</span><span class="ctrl-desc">Steer pipe</span></div>
+      <div class="ctrl"><span class="key">↑  </span><span class="ctrl-desc">Pump / speed</span></div>
+      <div class="ctrl"><span class="key">SPACE</span><span class="ctrl-desc">Launch / grab</span></div>
+      <div class="ctrl"><span class="key">← →</span><span class="ctrl-desc">Spin in air</span></div>
+      <div class="ctrl"><span class="key">↑ ↓</span><span class="ctrl-desc">Flip in air</span></div>
+      <div class="ctrl"><span class="key">SHIFT</span><span class="ctrl-desc">Style hold</span></div>
+    </div>
+    <button class="start-btn" onclick="startGame()">DROP IN</button>
+  </div>
+
+  <!-- RESULTS OVERLAY -->
+  <div class="overlay" id="results-overlay">
+    <h1>MOTOPIPE</h1>
+    <div id="final-score-wrap">
+      <div id="final-score-num">—</div>
+      <div id="judge-quote"></div>
+    </div>
+    <div id="tricks-summary"></div>
+    <div class="result-btns">
+      <button class="btn-ghost" onclick="startGame()">RUN AGAIN</button>
+      <button class="start-btn" onclick="showStart()">MENU</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  MOTOPIPE — Canvas Game Engine
+// ═══════════════════════════════════════════════
+
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const CW = 800, CH = 500;
+
+// ── CONSTANTS ──
+const RUN_DURATION = 45;   // seconds
+const PIPE_TOP     = 60;   // y of pipe lip (top of screen area)
+const PIPE_BOT     = CH - 60;
+const PIPE_H       = PIPE_BOT - PIPE_TOP; // total pipe height
+const WALL_H       = 70;   // curved wall zone height
+const FLAT_TOP     = PIPE_TOP + WALL_H;
+const FLAT_BOT     = PIPE_BOT - WALL_H;
+const GRAVITY      = 0.55;
+const SCROLL_SPEED = 3.2;  // px/frame base horizontal scroll
+
+// ── STATE ──
+let gs = null; // game state
+
+function makeState() {
+  return {
+    running:   false,
+    phase:     'start',   // start | playing | results
+    t:         0,         // seconds elapsed
+    score:     null,
+
+    // rider
+    rx:        180,
+    ry:        FLAT_BOT - 10,
+    vx:        SCROLL_SPEED,
+    vy:        0,
+    onGround:  false,
+    side:      'bottom',  // 'top' | 'bottom' | 'air'
+    airTime:   0,
+
+    // tricks
+    inAir:       false,
+    airLaunchVy: 0,
+    spin:        0,      // accumulated degrees this air
+    spinDir:     0,
+    flip:        0,
+    flipDir:     0,
+    grabHeld:    false,
+    styleHeld:   false,
+    trickBuffer: [],     // tricks scored this air
+    comboMult:   1,
+    totalTrickPts: 0,
+    trickCount:  0,
+    bestTrick:   '',
+
+    // scoring
+    runScore:    0,       // 0–9.9 final
+    airScores:   [],      // each air's pts
+
+    // world scroll
+    scrollX:   0,
+    bgOffset:  0,
+
+    // visual
+    riderAngle: 0,
+    landFlash:  0,
+    snowParticles: [],
+    trickParticles: [],
+  };
+}
+
+// ── INPUT ──
+const keys = {};
+const justPressed = {};
+document.addEventListener('keydown', e => {
+  if (!keys[e.code]) justPressed[e.code] = true;
+  keys[e.code] = true;
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function consumeJust(code) {
+  const v = justPressed[code];
+  justPressed[code] = false;
+  return v;
+}
+
+// ── GAME LOOP ──
+let lastTs = 0;
+let rafId  = null;
+
+function loop(ts) {
+  const dt = Math.min((ts - lastTs) / 16.667, 3);
+  lastTs = ts;
+  if (gs && gs.running) {
+    update(dt);
+    render();
+  }
+  rafId = requestAnimationFrame(loop);
+}
+
+function startGame() {
+  document.getElementById('start-overlay').style.display = 'none';
+  document.getElementById('results-overlay').style.display = 'none';
+  gs = makeState();
+  gs.running = true;
+  gs.phase = 'playing';
+  // seed snow particles
+  for (let i = 0; i < 60; i++) gs.snowParticles.push(makeSnow());
+  if (!rafId) {
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+}
+
+function showStart() {
+  document.getElementById('start-overlay').style.display = 'flex';
+  document.getElementById('results-overlay').style.display = 'none';
+  if (gs) gs.running = false;
+}
+
+function endRun() {
+  gs.running = false;
+  gs.phase = 'results';
+  computeFinalScore();
+  showResults();
+}
+
+// ─────────────────────────────────────────────
+//  PHYSICS UPDATE
+// ─────────────────────────────────────────────
+function update(dt) {
+  const s = gs;
+  s.t += (1/60) * dt;
+  if (s.t >= RUN_DURATION) { endRun(); return; }
+
+  // scroll world
+  s.scrollX += s.vx * dt;
+  s.bgOffset = (s.bgOffset + SCROLL_SPEED * 0.4 * dt) % CW;
+
+  // ── PIPE WALLS (curved zones) ──
+  const onTopWall    = s.ry <= FLAT_TOP + 4;
+  const onBottomWall = s.ry >= FLAT_BOT - 4;
+
+  // ── GROUND DETECTION ──
+  let wasInAir = s.inAir;
+  s.onGround = false;
+
+  if (!s.inAir) {
+    if (s.side === 'bottom' && s.ry >= FLAT_BOT - 2) {
+      s.ry = FLAT_BOT;
+      s.vy = 0;
+      s.onGround = true;
+    } else if (s.side === 'top' && s.ry <= FLAT_TOP + 2) {
+      s.ry = FLAT_TOP;
+      s.vy = 0;
+      s.onGround = true;
+    }
+  }
+
+  // ── INPUT ──
+
+  // Pump on flat / transition: Up arrow = speed burst
+  if (keys['ArrowUp'] && s.onGround) {
+    s.vx = Math.min(s.vx + 0.08 * dt, 8);
+    // Visual wobble
+    s.riderAngle = Math.sin(s.t * 20) * 0.08;
+  }
+
+  // Steer left/right along pipe bottom
+  if (s.onGround && !s.inAir) {
+    if (keys['ArrowLeft'])  s.vx = Math.max(s.vx - 0.04 * dt, 1.5);
+    if (keys['ArrowRight']) s.vx = Math.min(s.vx + 0.06 * dt, 9);
+  }
+
+  // ── LAUNCH OFF WALL ──
+  // When rider reaches top or bottom lip → launch into air
+  if (!s.inAir) {
+    const atTopLip    = s.ry <= FLAT_TOP + 8  && s.side === 'top';
+    const atBotLip    = s.ry >= FLAT_BOT - 8  && s.side === 'bottom';
+
+    if (atBotLip || atTopLip) {
+      // Natural launch from pipe speed
+      const launchStrength = s.vx * 1.1 + (keys['Space'] ? 3.5 : 0) + (keys['ArrowUp'] ? 2 : 0);
+      s.inAir = true;
+      s.airTime = 0;
+      s.airLaunchVy = atBotLip ? -launchStrength : launchStrength;
+      s.vy = s.airLaunchVy;
+      s.spin = 0; s.flip = 0;
+      s.spinDir = 0; s.flipDir = 0;
+      s.grabHeld = false; s.styleHeld = false;
+      s.trickBuffer = [];
+    }
+  }
+
+  // ── AIR PHYSICS ──
+  if (s.inAir) {
+    s.airTime += (1/60) * dt;
+
+    // Spin input
+    if (keys['ArrowLeft'])  { s.spinDir = -1; s.spin -= 3.5 * dt; }
+    if (keys['ArrowRight']) { s.spinDir =  1; s.spin += 3.5 * dt; }
+
+    // Flip input
+    if (keys['ArrowUp'])    { s.flipDir =  1; s.flip += 3.0 * dt; }
+    if (keys['ArrowDown'])  { s.flipDir = -1; s.flip -= 3.0 * dt; }
+
+    // Grab
+    if (keys['Space'])   s.grabHeld  = true;
+    if (keys['ShiftLeft'] || keys['ShiftRight']) s.styleHeld = true;
+
+    // Gravity pulls back
+    s.vy += GRAVITY * dt;
+    s.ry += s.vy * dt;
+
+    // ── LANDING ──
+    if (s.ry >= FLAT_BOT - 2) {
+      s.ry = FLAT_BOT;
+      s.inAir = false;
+      s.side = 'bottom';
+      s.vy = 0;
+      s.onGround = true;
+      scoreTricks(s, 'bottom');
+      s.landFlash = 12;
+      spawnLandParticles(s);
+    } else if (s.ry <= FLAT_TOP + 2) {
+      s.ry = FLAT_TOP;
+      s.inAir = false;
+      s.side = 'top';
+      s.vy = 0;
+      s.onGround = true;
+      scoreTricks(s, 'top');
+      s.landFlash = 12;
+      spawnLandParticles(s);
+    }
+  }
+
+  // ── GROUND MOVEMENT ──
+  if (!s.inAir) {
+    s.riderAngle *= 0.88;
+
+    // Pipe gravity: pull toward bottom naturally
+    if (s.side === 'bottom') {
+      if (s.ry < FLAT_BOT) s.vy += 0.4 * dt;
+    } else {
+      // top wall — transition toward bottom
+      if (s.ry > FLAT_TOP) s.vy += 0.3 * dt;
+      // carry: if speed drops they slide back down
+    }
+
+    s.ry += s.vy * dt;
+    s.ry = Math.max(PIPE_TOP + 2, Math.min(PIPE_BOT - 2, s.ry));
+
+    // Transition from top to bottom
+    if (s.side === 'top' && s.ry >= FLAT_BOT - 10) {
+      s.side = 'bottom';
+      s.vy = 0;
+    }
+
+    // Speed decay on ground (friction)
+    s.vx *= (0.998 ** dt);
+    s.vx = Math.max(1.8, s.vx);
+
+    // Pipe: rider crosses bottom of pipe, naturally pumped back up other side
+    // When at bottom wall zone — build toward top if going fast enough
+    if (s.side === 'bottom' && s.ry >= FLAT_BOT - 2 && s.vx > 5.5) {
+      // Switch to top wall ride with vertical momentum
+      s.side = 'top';
+      s.vy = -(s.vx * 0.7);
+    }
+  }
+
+  // Visual rider angle in air
+  if (s.inAir) {
+    s.riderAngle = (s.spin * Math.PI / 180) + (s.flip * Math.PI / 180);
+  }
+
+  // ── SNOW PARTICLES ──
+  for (let p of s.snowParticles) {
+    p.x += (p.vx + s.vx * 0.3) * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0 || p.x > CW + 20) Object.assign(p, makeSnow());
+  }
+  for (let i = s.trickParticles.length - 1; i >= 0; i--) {
+    const p = s.trickParticles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += 0.1 * dt; p.life -= dt;
+    if (p.life <= 0) s.trickParticles.splice(i, 1);
+  }
+
+  if (s.landFlash > 0) s.landFlash--;
+  clearJust();
+  updateHUD(s);
+}
+
+function clearJust() {
+  for (const k in justPressed) justPressed[k] = false;
+}
+
+// ─────────────────────────────────────────────
+//  TRICK SCORING
+// ─────────────────────────────────────────────
+const TRICK_NAMES = {
+  spin180:   { name: 'FRONTSIDE 180',  pts: 0.8  },
+  spin360:   { name: '360',            pts: 1.6  },
+  spin540:   { name: '540',            pts: 2.4  },
+  spin720:   { name: '720',            pts: 3.4  },
+  spin900:   { name: '900',            pts: 4.5  },
+  flip:      { name: 'FRONTFLIP',      pts: 1.2  },
+  backflip:  { name: 'BACKFLIP',       pts: 1.4  },
+  grab:      { name: 'STALEFISH GRAB', pts: 0.6  },
+  style:     { name: 'STYLE',          pts: 0.4  },
+  airtime:   { name: 'BIG AIR',        pts: 0.0  }, // bonus from air time
+};
+
+function scoreTricks(s, landSide) {
+  const tricks = [];
+  const airSecs = s.airTime;
+
+  // Spin scoring (nearest 180)
+  const absSpin = Math.abs(s.spin);
+  if (absSpin >= 150)  tricks.push(absSpin >= 830 ? 'spin900' : absSpin >= 650 ? 'spin720' : absSpin >= 470 ? 'spin540' : absSpin >= 310 ? 'spin360' : 'spin180');
+
+  // Flip scoring
+  const absFlip = Math.abs(s.flip);
+  if (absFlip >= 150) tricks.push(s.flipDir > 0 ? 'flip' : 'backflip');
+
+  // Modifiers
+  if (s.grabHeld)  tricks.push('grab');
+  if (s.styleHeld) tricks.push('style');
+
+  if (tricks.length === 0 && airSecs > 0.6) {
+    // Just getting air = small beauty
+    tricks.push('airtime');
+  }
+
+  // Calculate pts
+  let pts = 0;
+  const names = [];
+  for (const tk of tricks) {
+    const td = TRICK_NAMES[tk];
+    if (!td) continue;
+    pts += td.pts;
+    if (td.name && tk !== 'airtime') names.push(td.name);
+  }
+
+  // Air time bonus
+  const airBonus = Math.min(airSecs * 0.35, 1.2);
+  pts += airBonus;
+
+  // Combo: multiple elements = multiplier
+  const comboMult = tricks.length >= 3 ? 1.6 : tricks.length >= 2 ? 1.25 : 1.0;
+  pts *= comboMult;
+
+  pts = Math.round(pts * 10) / 10;
+  if (pts > 0) {
+    s.airScores.push(pts);
+    s.totalTrickPts += pts;
+    s.trickCount++;
+    const label = names.length ? names.join(' + ') : (airSecs > 1.0 ? 'BIG AIR' : '');
+    if (label) {
+      if (!s.bestTrick || pts > (s.airScores[0] || 0)) s.bestTrick = label;
+      const comboStr = comboMult > 1 ? ` ×${comboMult.toFixed(2)}` : '';
+      pushTrickFeed(`${label}${comboStr}`, pts);
+    }
+    updateComboDisplay(pts, comboMult);
+  }
+}
+
+function pushTrickFeed(label, pts) {
+  const feed = document.getElementById('trick-feed');
+  const el = document.createElement('span');
+  el.className = 'trick-line';
+  el.textContent = `${label}  +${pts.toFixed(1)}`;
+  feed.appendChild(el);
+  setTimeout(() => el.remove(), 2000);
+}
+
+function updateComboDisplay(pts, mult) {
+  const cpEl = document.getElementById('combo-pts');
+  const cnEl = document.getElementById('combo-note');
+  cpEl.textContent = '+' + pts.toFixed(1);
+  cnEl.textContent = mult > 1 ? `COMBO ×${mult.toFixed(2)}` : 'TRICK SCORED';
+  setTimeout(() => { cpEl.textContent = ''; cnEl.textContent = ''; }, 1600);
+}
+
+// ─────────────────────────────────────────────
+//  FINAL SCORE CALC (0 – 9.9)
+// ─────────────────────────────────────────────
+function computeFinalScore() {
+  const s = gs;
+  // Weighted scoring:
+  // - variety (different tricks), consistency (landed tricks), trick difficulty
+  const rawPts = s.totalTrickPts;
+  const variety = Math.min(s.trickCount / 8, 1); // 8 tricks = full variety score
+  const difficulty = Math.min(rawPts / 22, 1);   // 22 pts = maximum difficulty
+  const flow = Math.min(s.trickCount > 0 ? 0.8 : 0.3, 1);
+
+  let score = (difficulty * 5.5) + (variety * 2.5) + (flow * 1.5);
+  // Bonus for style
+  score += Math.min(rawPts * 0.04, 0.5);
+
+  // Cap at 9.9 always
+  score = Math.min(score, 9.9);
+  score = Math.round(score * 10) / 10;
+
+  // Don't go below 2.0 if they actually rode (too punishing)
+  if (s.trickCount > 0) score = Math.max(score, 2.5);
+  else score = Math.max(score, 1.5);
+
+  s.runScore = score;
+}
+
+// ─────────────────────────────────────────────
+//  PARTICLES
+// ─────────────────────────────────────────────
+function makeSnow() {
+  return {
+    x: Math.random() * CW,
+    y: 20 + Math.random() * (CH - 80),
+    r: 0.8 + Math.random() * 2.2,
+    vx: -SCROLL_SPEED * (0.3 + Math.random() * 0.4),
+    vy: 0.2 + Math.random() * 0.5,
+    life: 3 + Math.random() * 6,
+    alpha: 0.2 + Math.random() * 0.5,
+  };
+}
+
+function spawnLandParticles(s) {
+  const count = 18;
+  for (let i = 0; i < count; i++) {
+    s.trickParticles.push({
+      x: s.rx, y: s.ry,
+      vx: (Math.random() - 0.5) * 5,
+      vy: -2 - Math.random() * 3,
+      r:  1.5 + Math.random() * 3,
+      life: 0.8 + Math.random() * 0.6,
+      maxLife: 1.4,
+      color: `hsl(${190 + Math.random()*40}, 80%, ${70 + Math.random()*20}%)`,
+    });
+  }
+}
+
+// ─────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────
+function render() {
+  const s = gs;
+  ctx.clearRect(0, 0, CW, CH);
+
+  drawBackground(s);
+  drawPipe(s);
+  drawSnowParticles(s);
+  drawTrickParticles(s);
+  drawRider(s);
+  drawLandFlash(s);
+}
+
+function drawBackground(s) {
+  // Sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, CH);
+  skyGrad.addColorStop(0,   '#060f1e');
+  skyGrad.addColorStop(0.4, '#0a1f3d');
+  skyGrad.addColorStop(1,   '#122a4a');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, CW, CH);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  const starSeed = 42;
+  for (let i = 0; i < 60; i++) {
+    const sx = ((i * 137.5 + s.bgOffset * 0.05) % CW + CW) % CW;
+    const sy = (i * 73.1) % (CH * 0.5);
+    const sr = 0.5 + (i % 3) * 0.4;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Distant mountain silhouettes (parallax)
+  ctx.fillStyle = '#0d2240';
+  for (let i = 0; i < 5; i++) {
+    const mx = ((i * 220 - s.bgOffset * 0.3) % (CW + 200) + CW + 200) % (CW + 200) - 100;
+    const mh = 60 + (i * 37) % 50;
+    ctx.beginPath();
+    ctx.moveTo(mx - 110, PIPE_TOP);
+    ctx.lineTo(mx, PIPE_TOP - mh);
+    ctx.lineTo(mx + 110, PIPE_TOP);
+    ctx.fill();
+  }
+
+  // Near tree silhouettes
+  ctx.fillStyle = '#091828';
+  for (let i = 0; i < 8; i++) {
+    const tx = ((i * 130 - s.bgOffset * 0.8) % (CW + 100) + CW + 100) % (CW + 100) - 50;
+    const th = 30 + (i * 47) % 25;
+    // Fir tree
+    ctx.beginPath();
+    ctx.moveTo(tx, PIPE_TOP + 2);
+    ctx.lineTo(tx - 16, PIPE_TOP + th);
+    ctx.lineTo(tx + 16, PIPE_TOP + th);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(tx, PIPE_TOP + 2);
+    ctx.lineTo(tx - 11, PIPE_TOP + th * 0.7);
+    ctx.lineTo(tx + 11, PIPE_TOP + th * 0.7);
+    ctx.closePath(); ctx.fill();
+  }
+  // Bottom trees
+  ctx.fillStyle = '#091828';
+  for (let i = 0; i < 8; i++) {
+    const tx = ((i * 155 - s.bgOffset * 0.8 + 60) % (CW + 100) + CW + 100) % (CW + 100) - 50;
+    const th = 28 + (i * 53) % 22;
+    ctx.beginPath();
+    ctx.moveTo(tx, PIPE_BOT - 2);
+    ctx.lineTo(tx - 15, PIPE_BOT - th);
+    ctx.lineTo(tx + 15, PIPE_BOT - th);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawPipe(s) {
+  // ── PIPE CHANNEL ──
+  // Deep background of pipe (inside color)
+  const pipeGrad = ctx.createLinearGradient(0, PIPE_TOP, 0, PIPE_BOT);
+  pipeGrad.addColorStop(0,    '#1a4060');
+  pipeGrad.addColorStop(0.15, '#2a6090');
+  pipeGrad.addColorStop(0.5,  '#1e3a58');
+  pipeGrad.addColorStop(0.85, '#2a6090');
+  pipeGrad.addColorStop(1,    '#1a4060');
+  ctx.fillStyle = pipeGrad;
+  ctx.fillRect(0, PIPE_TOP, CW, PIPE_H);
+
+  // Top pipe wall (curved zone)
+  const topWallGrad = ctx.createLinearGradient(0, PIPE_TOP, 0, FLAT_TOP);
+  topWallGrad.addColorStop(0,   '#8ecfe8');
+  topWallGrad.addColorStop(0.4, '#b8e0f4');
+  topWallGrad.addColorStop(1,   '#d8f0ff');
+  ctx.fillStyle = topWallGrad;
+  ctx.fillRect(0, PIPE_TOP, CW, WALL_H);
+
+  // Bottom pipe wall
+  const botWallGrad = ctx.createLinearGradient(0, FLAT_BOT, 0, PIPE_BOT);
+  botWallGrad.addColorStop(0,   '#d8f0ff');
+  botWallGrad.addColorStop(0.6, '#b8e0f4');
+  botWallGrad.addColorStop(1,   '#8ecfe8');
+  ctx.fillStyle = botWallGrad;
+  ctx.fillRect(0, FLAT_BOT, CW, WALL_H);
+
+  // Flat floor (main riding surface)
+  const flatGrad = ctx.createLinearGradient(0, FLAT_TOP, 0, FLAT_BOT);
+  flatGrad.addColorStop(0,   '#2060a0');
+  flatGrad.addColorStop(0.5, '#1a4070');
+  flatGrad.addColorStop(1,   '#2060a0');
+  ctx.fillStyle = flatGrad;
+  ctx.fillRect(0, FLAT_TOP, CW, FLAT_BOT - FLAT_TOP);
+
+  // Pipe wall sheen / highlight lines
+  drawPipeLines(s);
+
+  // Lip lines (top/bottom edges)
+  ctx.strokeStyle = 'rgba(200, 235, 255, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#a0d8f8'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.moveTo(0, PIPE_TOP); ctx.lineTo(CW, PIPE_TOP); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, PIPE_BOT); ctx.lineTo(CW, PIPE_BOT); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Flat zone edge lines
+  ctx.strokeStyle = 'rgba(100, 180, 230, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, FLAT_TOP); ctx.lineTo(CW, FLAT_TOP); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, FLAT_BOT); ctx.lineTo(CW, FLAT_BOT); ctx.stroke();
+
+  // Outside (above and below pipe) – mountain wall
+  ctx.fillStyle = '#0a1a2e';
+  ctx.fillRect(0, 0, CW, PIPE_TOP);
+  ctx.fillRect(0, PIPE_BOT, CW, CH - PIPE_BOT);
+}
+
+function drawPipeLines(s) {
+  // Scrolling speed lines inside pipe — depth illusion
+  const spacing = 60;
+  const count   = Math.ceil(CW / spacing) + 2;
+  const offset  = s.scrollX % spacing;
+
+  ctx.strokeStyle = 'rgba(150, 210, 240, 0.12)';
+  ctx.lineWidth = 1;
+
+  for (let i = 0; i < count; i++) {
+    const lx = i * spacing - offset;
+    ctx.beginPath();
+    ctx.moveTo(lx, FLAT_TOP);
+    ctx.lineTo(lx, FLAT_BOT);
+    ctx.stroke();
+  }
+
+  // Wall curved lines (suggest pipe curvature)
+  const waveCount = Math.ceil(CW / 80) + 2;
+  const wOff = s.scrollX % 80;
+
+  ctx.strokeStyle = 'rgba(180, 230, 255, 0.15)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < waveCount; i++) {
+    const lx = i * 80 - wOff;
+    // Top wall curve
+    ctx.beginPath();
+    ctx.moveTo(lx, PIPE_TOP);
+    ctx.bezierCurveTo(lx + 10, PIPE_TOP + 20, lx + 20, FLAT_TOP - 10, lx + 30, FLAT_TOP);
+    ctx.stroke();
+    // Bottom wall curve
+    ctx.beginPath();
+    ctx.moveTo(lx, PIPE_BOT);
+    ctx.bezierCurveTo(lx + 10, PIPE_BOT - 20, lx + 20, FLAT_BOT + 10, lx + 30, FLAT_BOT);
+    ctx.stroke();
+  }
+}
+
+function drawSnowParticles(s) {
+  for (const p of s.snowParticles) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(220, 240, 255, ${p.alpha})`;
+    ctx.fill();
+  }
+}
+
+function drawTrickParticles(s) {
+  for (const p of s.trickParticles) {
+    const alpha = Math.max(0, p.life / p.maxLife);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * alpha + 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = p.color.replace(')', `, ${alpha})`).replace('hsl', 'hsla');
+    ctx.fill();
+  }
+}
+
+function drawRider(s) {
+  const x = s.rx;
+  const y = s.ry;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Spin/flip rotation
+  let angle = 0;
+  if (s.inAir) {
+    angle = (s.spin + s.flip) * Math.PI / 180;
+  } else {
+    angle = s.riderAngle;
+    // Face correct direction on pipe walls
+    if (s.side === 'top') ctx.scale(1, -1);
+  }
+  ctx.rotate(angle);
+
+  // Shadow on ground
+  if (!s.inAir) {
+    ctx.save();
+    ctx.rotate(-angle);
+    const shadowY = s.side === 'top' ? -8 : 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(0, shadowY, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ── BOARD ──
+  ctx.fillStyle = s.landFlash > 0 ? '#00f5d4' : '#1a1a2e';
+  ctx.beginPath();
+  ctx.roundRect(-18, -3, 36, 6, 3);
+  ctx.fill();
+
+  // Board graphic stripe
+  ctx.fillStyle = s.grabHeld ? '#f72585' : '#00f5d4';
+  ctx.fillRect(-10, -2, 20, 2);
+
+  // ── BOOTS / BINDINGS ──
+  ctx.fillStyle = '#2a2a3e';
+  ctx.fillRect(-9, -8, 8, 5);
+  ctx.fillRect(3, -8, 8, 5);
+
+  // ── LEGS ──
+  ctx.strokeStyle = '#4a4a6e';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-5, -16); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, -3); ctx.lineTo(5, -16); ctx.stroke();
+
+  // ── BODY ──
+  const bodyColor = s.styleHeld ? '#f72585' : '#2244aa';
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.roundRect(-9, -28, 18, 14, 4);
+  ctx.fill();
+
+  // Jacket detail
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(-4, -26, 8, 2);
+
+  // ── ARMS ──
+  ctx.strokeStyle = bodyColor; ctx.lineWidth = 4;
+  if (s.grabHeld) {
+    // Grab: arms reach down to board
+    ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-14, -8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(14, -8); ctx.stroke();
+  } else if (s.inAir) {
+    // Arms out for balance
+    ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-22, -18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(22, -18); ctx.stroke();
+  } else {
+    // Relaxed
+    ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-14, -14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(14, -14); ctx.stroke();
+  }
+
+  // ── HEAD ──
+  ctx.fillStyle = '#f4c88a';
+  ctx.beginPath(); ctx.arc(0, -34, 8, 0, Math.PI * 2); ctx.fill();
+
+  // Helmet
+  ctx.fillStyle = s.styleHeld ? '#f72585' : '#1133cc';
+  ctx.beginPath(); ctx.arc(0, -36, 9, Math.PI, 0); ctx.fill();
+
+  // Goggles
+  ctx.strokeStyle = '#00f5d4'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(-4, -34, 3.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(4, -34, 3.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-0.5, -34); ctx.lineTo(0.5, -34); ctx.stroke();
+
+  ctx.restore();
+
+  // Air height indicator
+  if (s.inAir) {
+    const heightAboveBot = FLAT_BOT - y;
+    if (heightAboveBot > 20) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x, FLAT_BOT); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+}
+
+function drawLandFlash(s) {
+  if (s.landFlash <= 0) return;
+  const alpha = s.landFlash / 12 * 0.15;
+  ctx.fillStyle = `rgba(0, 245, 212, ${alpha})`;
+  ctx.fillRect(0, 0, CW, CH);
+}
+
+// ─────────────────────────────────────────────
+//  HUD UPDATE
+// ─────────────────────────────────────────────
+function updateHUD(s) {
+  // Timer
+  const elapsed = Math.min(s.t, RUN_DURATION);
+  const remaining = RUN_DURATION - elapsed;
+  const mins = Math.floor(remaining / 60);
+  const secs = Math.floor(remaining % 60);
+  document.getElementById('run-time').innerHTML =
+    `${mins}<span>:${String(secs).padStart(2,'0')}</span>`;
+  document.getElementById('timer-fill').style.width =
+    `${(remaining / RUN_DURATION) * 100}%`;
+
+  // Live score estimate
+  const liveScore = s.trickCount > 0
+    ? Math.min((s.totalTrickPts / 22 * 5.5) + (Math.min(s.trickCount/8,1) * 2.5) + 1.5, 9.9).toFixed(1)
+    : '—';
+  document.getElementById('score-val').textContent = liveScore;
+
+  // Air bar
+  if (s.inAir) {
+    const airPct = Math.min(s.airTime / 2.5, 1) * 100;
+    document.getElementById('air-bar').style.width = airPct + '%';
+  } else {
+    document.getElementById('air-bar').style.width = '0%';
+  }
+
+  // Speed
+  const kph = Math.round(s.vx * 8.5);
+  document.getElementById('spd-val').textContent = kph;
+}
+
+// ─────────────────────────────────────────────
+//  RESULTS SCREEN
+// ─────────────────────────────────────────────
+const JUDGE_QUOTES = {
+  elite:  ["PERFECT LINE. LEGENDARY.", "THE PIPE BOWS TO YOU.", "TRANSCENDENT RIDING."],
+  high:   ["STEEZED OUT. DIALED IN.", "THAT RUN HAD EVERYTHING.", "JUDGES WENT WILD."],
+  mid:    ["SOLID RUN. CLEAN LANDINGS.", "NICE FLOW THROUGH THE PIPE.", "CROWD IS FEELING IT."],
+  low:    ["KEEP DROPPING IN.", "MORE TRICKS, MORE STYLE.", "THE PIPE WANTS MORE."],
+};
+
+function showResults() {
+  const s = gs;
+  const score = s.runScore;
+  const ov = document.getElementById('results-overlay');
+  const numEl = document.getElementById('final-score-num');
+  const quoteEl = document.getElementById('judge-quote');
+  const summaryEl = document.getElementById('tricks-summary');
+
+  numEl.textContent = score.toFixed(1);
+  numEl.className = '';
+  let tier = 'low';
+  if (score >= 9.0)     { numEl.className = 'score-elite'; tier = 'elite'; }
+  else if (score >= 7.0){ numEl.className = 'score-high';  tier = 'high'; }
+  else if (score >= 4.5){ numEl.className = 'score-mid';   tier = 'mid'; }
+  else                  { numEl.className = 'score-low';   tier = 'low'; }
+
+  const quotes = JUDGE_QUOTES[tier];
+  quoteEl.textContent = quotes[Math.floor(Math.random() * quotes.length)];
+  summaryEl.textContent = s.trickCount > 0
+    ? `${s.trickCount} TRICKS  ·  ${s.totalTrickPts.toFixed(1)} RAW PTS  ·  ${s.bestTrick || 'CLEAN RUN'}`
+    : 'NO TRICKS — JUST VIBES';
+
+  ov.style.display = 'flex';
+
+  // Animate score count up
+  let displayScore = 0;
+  const targetScore = score;
+  const step = targetScore / 40;
+  const countUp = setInterval(() => {
+    displayScore = Math.min(displayScore + step, targetScore);
+    numEl.textContent = displayScore.toFixed(1);
+    if (displayScore >= targetScore) clearInterval(countUp);
+  }, 30);
+}
+
+// ─────────────────────────────────────────────
+//  SNOWFLAKE PARTICLES (start screen)
+// ─────────────────────────────────────────────
+function initStartParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const el = document.createElement('div');
+    el.className = 'flake';
+    el.textContent = '❄';
+    el.style.left = Math.random() * 100 + '%';
+    el.style.animationDuration = (4 + Math.random() * 6) + 's';
+    el.style.animationDelay = (-Math.random() * 8) + 's';
+    el.style.opacity = 0.3 + Math.random() * 0.5;
+    el.style.fontSize = (6 + Math.random() * 10) + 'px';
+    container.appendChild(el);
+  }
+}
+
+initStartParticles();
+
+// Boot straight into loop so background renders on start screen
+rafId = requestAnimationFrame(loop);
+</script>
+</body>
+</html>
